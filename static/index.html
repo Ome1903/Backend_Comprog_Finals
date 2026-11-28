@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>My Website</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <h1>Food Preferences by Nationality</h1>
+
+  <form id="preference-form">
+    <label for="nationality">Nationality:</label>
+    <input type="text" id="nationality" name="Nationality" required>
+
+    <label for="food">Food Preference:</label>
+    <select id="food" name="Food">
+      <option value="Traditional food">Traditional food</option>
+      <option value="Western Food">Western Food</option>
+    </select>
+<label for="gender">Gender:</label>
+    <select id="gender" name="Gender">
+      <option value="Female">Female</option>
+      <option value="Male">Male</option>
+    </select>
+
+    <label for="age">Age:</label>
+    <input type="number" id="age" name="Age" min="1" max="120" required>
+
+    <label for="juice">Drink Preference:</label>
+    <select id="juice" name="Juice">
+      <option value="Fresh Juice">Fresh Juice</option>
+      <option value="Carbonated drinks">Carbonated drinks</option>
+    </select>
+
+    <label for="dessert">Dessert:</label>
+    <select id="dessert" name="Dessert">
+      <option value="Yes">Yes</option>
+      <option value="Maybe">Maybe</option>
+      <option value="No">No</option>
+    </select>
+
+    <button type="submit">Submit</button>
+  </form>
+  <h2>Visualization &amp; Filter</h2>
+  <label for="filter-nationality">Filter by Nationality:</label>
+  <select id="filter-nationality">
+    <option value="ALL">All Nationalities</option>
+  </select>
+
+  <div style="max-width: 500px; margin-top: 15px;">
+    <canvas id="foodChart"></canvas>
+  </div>
+  <h2>Submitted Preferences</h2>
+  <table border="1">
+    <thead>
+      <tr>
+        <th>Timestamp</th>
+        <th>Participant ID</th>
+        <th>Gender</th>
+        <th>Nationality</th>
+        <th>Age</th>
+        <th>Food</th>
+        <th>Juice</th>
+        <th>Dessert</th>
+      </tr>
+    </thead>
+    <tbody id="table-body">
+    </tbody>
+  </table>
+  <script>
+    const form = document.getElementById("preference-form");
+    const tableBody = document.getElementById("table-body");
+    const filterSelect = document.getElementById("filter-nationality");
+    const chartCanvas = document.getElementById("foodChart");
+
+    let allRows = [];
+    let foodChart = null;
+
+    function updateFilterOptions(rows) {
+      const current = filterSelect.value;
+      const nationalities = [...new Set(rows.map((r) => r.Nationality).filter(Boolean))];
+      filterSelect.innerHTML = '<option value="ALL">All Nationalities</option>';
+      nationalities.forEach((nat) => {
+        const opt = document.createElement("option");
+        opt.value = nat;
+        opt.textContent = nat;
+        filterSelect.appendChild(opt);
+      });
+      if ([...filterSelect.options].some((o) => o.value === current)) {
+        filterSelect.value = current;
+      }
+    }
+
+    function updateChart(rows) {
+      const traditionalCount = rows.filter((r) => r.Food === "Traditional food").length;
+      const westernCount = rows.filter((r) => r.Food === "Western Food").length;
+
+      if (foodChart) {
+        foodChart.destroy();
+      }
+
+      foodChart = new Chart(chartCanvas, {
+        type: "bar",
+        data: {
+          labels: ["Traditional food", "Western Food"],
+          datasets: [{
+            label: "Food Preference Count",
+            data: [traditionalCount, westernCount],
+            backgroundColor: ["#4e79a7", "#f28e2b"]
+          }]
+        }
+      });
+    }
+
+    function renderRows(rows) {
+      tableBody.innerHTML = "";
+      rows.forEach((row) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${row.Timestamp ?? ""}</td>
+          <td>${row.Participant_ID ?? ""}</td>
+          <td>${row.Gender ?? ""}</td>
+          <td>${row.Nationality ?? ""}</td>
+          <td>${row.Age ?? ""}</td>
+          <td>${row.Food ?? ""}</td>
+          <td>${row.Juice ?? ""}</td>
+          <td>${row.Dessert ?? ""}</td>
+        `;
+        tableBody.appendChild(tr);
+      });
+    }
+
+    function applyFilterAndRender() {
+      const selected = filterSelect.value;
+      const filtered = selected === "ALL"
+        ? allRows
+        : allRows.filter((r) => r.Nationality === selected);
+      renderRows(filtered);
+      updateChart(filtered);
+    }
+
+    async function loadPreferences() {
+      const response = await fetch("/api/preferences");
+      allRows = await response.json();
+      updateFilterOptions(allRows);
+      applyFilterAndRender();
+    }
+
+    filterSelect.addEventListener("change", applyFilterAndRender);
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const formData = new FormData(form);
+      const payload = Object.fromEntries(formData.entries());
+
+      await fetch("/api/preferences", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      form.reset();
+      loadPreferences();
+    });
+
+    loadPreferences();
+  </script>
+  <script></script>
+</body>
+</html>
+   
